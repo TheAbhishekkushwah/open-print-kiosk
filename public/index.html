@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Print Kiosk</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex items-center justify-center p-4">
+  <div class="w-full max-w-md bg-slate-800 rounded-2xl p-6 shadow-2xl border border-slate-700">
+    <div class="text-center mb-6">
+      <div class="inline-flex items-center justify-center w-12 h-12 bg-indigo-600 rounded-xl mb-2 text-2xl font-bold">🖨️</div>
+      <h1 class="text-xl font-bold tracking-wide">Self-Service Document Print</h1>
+      <p class="text-xs text-slate-400 mt-1">Instant upload &amp; dynamic UPI pay</p>
+    </div>
+
+    <!-- Upload Step -->
+    <div id="uploadStep" class="space-y-4">
+      <div class="border-2 border-dashed border-slate-600 hover:border-indigo-500 rounded-xl p-6 text-center cursor-pointer transition">
+        <input type="file" id="pdfInput" accept="application/pdf" class="hidden" onchange="fileSelected(this)">
+        <label for="pdfInput" class="cursor-pointer block">
+          <span class="text-3xl block mb-2">📄</span>
+          <span id="fileLabel" class="text-sm text-slate-300 font-medium">Click to select PDF document</span>
+          <span class="text-xs text-slate-500 block mt-1">Max file size 50MB</span>
+        </label>
+      </div>
+
+      <div class="flex items-center justify-between bg-slate-700/50 p-3 rounded-lg border border-slate-600">
+        <span class="text-sm font-medium">Print in Color</span>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" id="colorToggle" class="sr-only peer">
+          <div class="w-11 h-6 bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+        </label>
+      </div>
+
+      <button onclick="uploadDocument()" id="uploadBtn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl transition shadow-lg shadow-indigo-600/30">
+        Calculate Cost &amp; Generate UPI QR
+      </button>
+    </div>
+
+    <!-- Payment Step -->
+    <div id="payStep" class="hidden text-center space-y-4">
+      <div class="bg-slate-700/40 p-4 rounded-xl border border-slate-600 text-left text-sm space-y-1">
+        <div class="flex justify-between"><span class="text-slate-400">Order Token:</span><span id="resOrderId" class="font-mono font-bold text-indigo-400"></span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Total Pages:</span><span id="resPages" class="font-bold"></span></div>
+        <div class="flex justify-between text-base border-t border-slate-600 pt-2"><span class="font-semibold">Total Amount:</span><span id="resCost" class="font-bold text-emerald-400"></span></div>
+      </div>
+
+      <div class="bg-white p-4 rounded-xl inline-block shadow-inner">
+        <img id="upiQr" class="w-48 h-48 mx-auto" alt="UPI QR">
+      </div>
+
+      <a id="payDirectLink" href="#" class="block w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl transition">
+        Pay via GooglePay / PhonePe App
+      </a>
+
+      <p class="text-xs text-slate-400">Payment complete hone par counter se print collect karein.</p>
+    </div>
+  </div>
+
+  <script>
+    let selectedFile = null;
+
+    function fileSelected(input) {
+      if (input.files && input.files[0]) {
+        selectedFile = input.files[0];
+        document.getElementById('fileLabel').innerText = selectedFile.name;
+      }
+    }
+
+    async function uploadDocument() {
+      if (!selectedFile) return alert("Kripya pehle PDF file select karein!");
+      const btn = document.getElementById('uploadBtn');
+      btn.innerText = "Processing & Calculating Pages...";
+      btn.disabled = true;
+
+      const fd = new FormData();
+      fd.append("file", selectedFile);
+      fd.append("is_color", document.getElementById('colorToggle').checked);
+
+      try {
+        const res = await fetch('/api/upload', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload error");
+
+        document.getElementById('uploadStep').classList.add('hidden');
+        document.getElementById('payStep').classList.remove('hidden');
+
+        document.getElementById('resOrderId').innerText = data.order_id;
+        document.getElementById('resPages').innerText = `${data.pages} page(s)`;
+        document.getElementById('resCost').innerText = `₹ ${data.cost}`;
+        document.getElementById('upiQr').src = data.upi_qr;
+        document.getElementById('payDirectLink').href = data.upi_link;
+      } catch (err) {
+        alert(err.message);
+        btn.innerText = "Calculate Cost & Generate UPI QR";
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

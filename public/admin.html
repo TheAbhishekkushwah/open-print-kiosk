@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kiosk Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 p-4">
+  <div class="max-w-4xl mx-auto">
+    <h1 class="text-2xl font-bold mb-4">🖨️ OpenPrint Kiosk — Admin</h1>
+
+    <div class="grid grid-cols-3 gap-3 mb-6">
+      <input id="bw" placeholder="B&W rate" class="bg-slate-800 border border-slate-600 rounded p-2">
+      <input id="color" placeholder="Color rate" class="bg-slate-800 border border-slate-600 rounded p-2">
+      <input id="upi" placeholder="UPI VPA" class="bg-slate-800 border border-slate-600 rounded p-2">
+      <button onclick="save()" class="col-span-3 bg-indigo-600 hover:bg-indigo-500 rounded p-2 font-semibold">💾 Save Settings</button>
+    </div>
+
+    <table class="w-full text-sm bg-slate-800 rounded overflow-hidden">
+      <thead class="bg-slate-700">
+        <tr><th class="p-2 text-left">Order</th><th class="p-2 text-left">File</th><th class="p-2">Pages</th><th class="p-2">₹</th><th class="p-2">Paid</th><th class="p-2">Status</th><th class="p-2">Action</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <script>
+    async function load() {
+      try {
+        const s = await (await fetch('/api/settings')).json();
+        document.getElementById('bw').value = s.bw_price;
+        document.getElementById('color').value = s.color_price;
+        document.getElementById('upi').value = s.upi_id;
+      } catch (e) {}
+      try {
+        const orders = await (await fetch('/api/orders')).json();
+        const tb = document.getElementById('rows');
+        tb.innerHTML = '';
+        orders.forEach(o => {
+          const tr = document.createElement('tr');
+          tr.className = 'border-t border-slate-700';
+          tr.innerHTML = `<td class="p-2 font-mono">${o.id}</td><td class="p-2 truncate max-w-xs">${o.filename}</td><td class="p-2 text-center">${o.pages}</td><td class="p-2 text-center">${o.cost}</td><td class="p-2 text-center">${o.payment_status}</td><td class="p-2 text-center">${o.print_status}</td><td class="p-2 text-center"><button onclick="printOrder('${o.id}')" class="bg-emerald-600 hover:bg-emerald-500 rounded px-2 py-1">🖨️</button></td>`;
+          tb.appendChild(tr);
+        });
+      } catch (e) {}
+    }
+    async function save() {
+      await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({bw_price: document.getElementById('bw').value, color_price: document.getElementById('color').value, upi_id: document.getElementById('upi').value})});
+      alert('Saved'); load();
+    }
+    async function printOrder(id) {
+      const r = await fetch(`/api/orders/${id}/print`, {method:'POST'});
+      alert((await r.json()).success ? 'Sent to printer' : 'Failed'); load();
+    }
+    load();
+    setInterval(load, 4000);
+  </script>
+</body>
+</html>
